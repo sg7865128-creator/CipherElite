@@ -1,4 +1,3 @@
-
 import asyncio
 import json
 import os
@@ -15,7 +14,7 @@ from plugins.bot import add_handler
 from utils.utils import CipherElite
 from utils.decorators import is_owner_or_sudo
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 CATEGORY = "utilities"
 
 active_hunts = set()
@@ -23,6 +22,9 @@ active_sugus = set()
 
 HUNT_HISTORY_FILE = 'hunt_history.json'
 SUGU_HISTORY_FILE = 'sugu_history.json'
+
+# Bot ke message me ye words aaye to hunt/sugu apne aap ruk jayega
+VERIFY_WORDS = ("verify", "verification", "captcha")
 
 
 def init(client_instance):
@@ -32,7 +34,7 @@ def init(client_instance):
         "*sugu - Bal + Rob on active users",
         "*gudu - Stop sugu",
     ]
-    description = "Automated kill/bal/rob commands for group chats."
+    description = "Automated kill/bal/rob commands for group chats. Verify aate hi auto stop."
     add_handler("killbot", commands, description)
 
 
@@ -123,6 +125,39 @@ async def collect_targets(chat_id, me_id, history, cooldown):
 
 async def register_commands():
     print("[killbot] register_commands called")
+
+    # ==========================================
+    # 0. VERIFY WATCHER (verify aate hi auto stop)
+    # ==========================================
+    @CipherElite.on(events.NewMessage(incoming=True))
+    async def verify_watcher(event):
+        if not (active_hunts or active_sugus):
+            return
+
+        text = (event.raw_text or "").lower()
+        if not any(w in text for w in VERIFY_WORDS):
+            return
+
+        # Sirf bot ke message pe react karo
+        sender = await event.get_sender()
+        if not (isinstance(sender, User) and sender.bot):
+            return
+
+        # Group me: sirf tab jab bot ne MERE bheje command ko reply kiya ho
+        if not event.is_private:
+            reply = await event.get_reply_message()
+            if not (reply and reply.out):
+                return
+
+        active_hunts.clear()
+        active_sugus.clear()
+        print("[killbot] Verify aaya, hunt/sugu band kar diya")
+        try:
+            await CipherElite.send_message(
+                "me", "⚠️ Verify message aaya, hunt/sugu ruk gaya. Bot ke DM me verify karo."
+            )
+        except Exception:
+            pass
 
     # ==========================================
     # 1. *hunt COMMAND (Kill + Bal + Rob)
